@@ -1,0 +1,25 @@
+[package]
+name = "stryker-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+stryker-api.workspace = true
+stryker-instrumenter.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+rayon.workspace = true
+tokio.workspace = true
+globset.workspace = true
+walkdir.workspace = true
+similar.workspace = true
+regex.workspace = true
+tracing.workspace = true
+reqwest.workspace = true
+rand.workspace = true
+console.workspace = true
+indicatif.workspace = true
+libc.workspace = true

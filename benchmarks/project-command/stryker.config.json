@@ -1,0 +1,13 @@
+{
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "node --test"
+  },
+  "coverageAnalysis": "off",
+  "mutate": ["src/**/*.js"],
+  "concurrency": 4,
+  "reporters": ["json"],
+  "jsonReporter": {
+    "fileName": "reports/mutation.json"
+  }
+}

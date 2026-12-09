@@ -1,0 +1,10 @@
+{
+  "testRunner": "mocha",
+  "coverageAnalysis": "perTest",
+  "mutate": ["src/**/*.js"],
+  "concurrency": 4,
+  "reporters": ["json"],
+  "jsonReporter": {
+    "fileName": "reports/mutation.json"
+  }
+}

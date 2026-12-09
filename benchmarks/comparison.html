@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans, system-ui, -apple-system, sans-serif); color: var(--foreground); }
+  .wrap { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius, 10px); padding: 14px 16px; }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); font-weight: 600; }
+  .kpi-val { font-size: 24px; font-weight: 700; margin-top: 4px; font-family: var(--font-mono, monospace); color: var(--chart-2, var(--primary)); }
+  .kpi-sub { font-size: 11px; color: var(--muted-foreground); margin-top: 2px; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius, 10px); padding: 16px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .panel-title { font-size: 14px; font-weight: 600; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted-foreground); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: middle; }
+  .dot-js { background: var(--chart-1, #f59e0b); }
+  .dot-rs { background: var(--chart-2, #10b981); }
+  .rows { display: flex; flex-direction: column; gap: 12px; }
+  .row-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; gap: 8px; }
+  .row-name { font-size: 12px; font-weight: 600; }
+  .row-meta { font-size: 11px; color: var(--muted-foreground); }
+  .badge { font-size: 11px; font-weight: 700; font-family: var(--font-mono, monospace); padding: 2px 7px; border-radius: 999px; background: var(--secondary); color: var(--chart-2, var(--primary)); white-space: nowrap; }
+  .bar-group { display: flex; flex-direction: column; gap: 4px; }
+  .bar-line { display: grid; grid-template-columns: 74px 1fr 78px; align-items: center; gap: 8px; }
+  .bar-tag { font-size: 11px; color: var(--muted-foreground); font-family: var(--font-mono, monospace); }
+  .track { height: 14px; background: var(--secondary); border-radius: 4px; overflow: hidden; }
+  .fill-js { height: 100%; background: var(--chart-1, #f59e0b); border-radius: 4px; }
+  .fill-rs { height: 100%; background: var(--chart-2, #10b981); border-radius: 4px; }
+  .val { font-size: 11px; font-family: var(--font-mono, monospace); text-align: right; font-weight: 600; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 560px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Instrumentation</div>
+      <div class="kpi-val">78.9×</div>
+      <div class="kpi-sub">9.56 ms vs 754.3 ms</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Incremental Re-run</div>
+      <div class="kpi-val">15.1×</div>
+      <div class="kpi-sub">70 ms vs 1,060 ms</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Peak Memory</div>
+      <div class="kpi-val">11.4×</div>
+      <div class="kpi-sub">21.9 MB vs 249.4 MB</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Result Parity</div>
+      <div class="kpi-val">100%</div>
+      <div class="kpi-sub">1,390 / 1,390 mutants</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Wall-Clock &amp; Stage Latency (median of 3 runs, lower is better)</div>
+      <div class="legend">
+        <span><span class="dot dot-js"></span>StrykerJS (Node + Babel 8)</span>
+        <span><span class="dot dot-rs"></span>StrykerRS (Rust + OXC)</span>
+      </div>
+    </div>
+    <div class="rows" id="time-rows"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Peak Resident Memory — RSS MB (lower is better)</div>
+      <div class="legend">
+        <span><span class="dot dot-js"></span>StrykerJS</span>
+        <span><span class="dot dot-rs"></span>StrykerRS</span>
+      </div>
+    </div>
+    <div class="rows" id="mem-rows"></div>
+  </div>
+</div>
+
+<script>
+const timeData = [
+  { name: '1. Pure TS Instrumentation', meta: '193 files · 15,478 LOC · ~6,850 mutants', js: 754.3, rs: 9.56, unit: 'ms', badge: '78.9× faster' },
+  { name: '1b. Instrumentation Cold CLI', meta: 'Process start + read + instrument', js: 950, rs: 20, unit: 'ms', badge: '47.5× faster' },
+  { name: '4. Incremental Re-run', meta: 'Mocha perTest · 139 mutants · 0 changes', js: 1060, rs: 70, unit: 'ms', badge: '15.1× faster' },
+  { name: '3. Mocha + perTest (Small)', meta: '3 files · 139 mutants · concurrency=4', js: 1370, rs: 190, unit: 'ms', badge: '7.2× faster' },
+  { name: '5. Mocha + perTest (Scaled)', meta: '30 files · 1,390 mutants · concurrency=4', js: 1870, rs: 850, unit: 'ms', badge: '2.2× faster' },
+  { name: '2. Command Runner (node --test)', meta: '3 files · 139 subprocesses · concurrency=4', js: 10510, rs: 8620, unit: 'ms', badge: '1.22× faster' },
+];
+
+const memData = [
+  { name: 'TS Instrumentation (193 files)', js: 249.4, rs: 21.9, badge: '11.4× less RAM' },
+  { name: 'Command Runner (139 mutants)', js: 185.5, rs: 54.9, badge: '3.4× less RAM' },
+  { name: 'Incremental Re-run (139 mutants)', js: 199.7, rs: 59.8, badge: '3.3× less RAM' },
+  { name: 'Mocha Small (139 mutants)', js: 202.9, rs: 63.0, badge: '3.2× less RAM' },
+  { name: 'Mocha Scaled (1,390 mutants)', js: 217.3, rs: 75.4, badge: '2.9× less RAM' },
+];
+
+function fmtMs(v) {
+  return v >= 1000 ? (v / 1000).toFixed(2) + ' s' : (v < 10 ? v.toFixed(2) : Math.round(v)) + ' ms';
+}
+
+const timeEl = document.getElementById('time-rows');
+for (const d of timeData) {
+  const max = Math.max(d.js, d.rs);
+  const jsPct = Math.max(2, (d.js / max) * 100);
+  const rsPct = Math.max(1.2, (d.rs / max) * 100);
+  timeEl.innerHTML += `
+    <div>
+      <div class="row-head">
+        <div><span class="row-name">${d.name}</span> <span class="row-meta">— ${d.meta}</span></div>
+        <span class="badge">${d.badge}</span>
+      </div>
+      <div class="bar-group">
+        <div class="bar-line"><span class="bar-tag">StrykerJS</span><div class="track"><div class="fill-js" style="width:${jsPct}%"></div></div><span class="val">${fmtMs(d.js)}</span></div>
+        <div class="bar-line"><span class="bar-tag">StrykerRS</span><div class="track"><div class="fill-rs" style="width:${rsPct}%"></div></div><span class="val">${fmtMs(d.rs)}</span></div>
+      </div>
+    </div>`;
+}
+
+const memEl = document.getElementById('mem-rows');
+for (const d of memData) {
+  const max = 260;
+  const jsPct = (d.js / max) * 100;
+  const rsPct = (d.rs / max) * 100;
+  memEl.innerHTML += `
+    <div>
+      <div class="row-head">
+        <span class="row-name">${d.name}</span>
+        <span class="badge">${d.badge}</span>
+      </div>
+      <div class="bar-group">
+        <div class="bar-line"><span class="bar-tag">StrykerJS</span><div class="track"><div class="fill-js" style="width:${jsPct}%"></div></div><span class="val">${d.js.toFixed(1)} MB</span></div>
+        <div class="bar-line"><span class="bar-tag">StrykerRS</span><div class="track"><div class="fill-rs" style="width:${rsPct}%"></div></div><span class="val">${d.rs.toFixed(1)} MB</span></div>
+      </div>
+    </div>`;
+}
+</script>
+</body>
+</html>

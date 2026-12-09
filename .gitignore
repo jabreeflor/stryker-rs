@@ -1,0 +1,4 @@
+/target
+.stryker-tmp/
+reports/
+*.log
